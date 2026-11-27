@@ -1,0 +1,162 @@
+CPU vs. GPU vs. TPU vs. NPU: A Comparative Review of AI Hardware Architectures
+
+---
+
+ABSTRACT
+
+Artificial intelligence has outgrown the general-purpose processor. This review synthesizes architectural, performance, and market evidence on the four dominant processor classes—Central Processing Units (CPUs), Graphics Processing Units (GPUs), Tensor Processing Units (TPUs), and Neural Processing Units (NPUs)—using an Introduction–Method–Results–Discussion (IMRD) framework. The central finding is that these classes are not competitors on a single ranking but occupants of distinct positions on an efficiency–flexibility frontier: CPUs orchestrate, GPUs deliver flexible parallel throughput for training, TPUs maximize energy efficiency for dense matrix arithmetic in the cloud, and NPUs maximize performance-per-watt for on-device inference. Reported figures place edge NPU efficiency between ~0.9 and ~8.4 TOPS/W, cloud TPUs at roughly half the cost and two to three times the performance-per-watt of comparable GPU solutions, and GPUs at over 54% of the AI accelerator market in 2025. The decisive selection criteria are workload structure, deployment context, and software ecosystem—not peak TOPS.
+
+Keywords: AI accelerators; systolic array; heterogeneous computing; performance-per-watt; domain-specific architecture
+
+---
+
+1. INTRODUCTION
+
+1.1 Background
+
+Modern AI workloads—deep neural networks and large language models above all—are dominated by dense matrix multiplication and element-wise operations over massive parameter tensors. The CPU, optimized for sequential control flow and low-latency single-thread execution, was never designed for this arithmetic profile. As model sizes grew from millions to hundreds of billions of parameters, the energy and area cost of moving data between memory and general-purpose compute became the dominant bottleneck: a single DRAM read consumes roughly 200× the energy of a multiply-accumulate operation. Compute is no longer the constraint; data movement is.
+
+This mismatch drove the emergence of domain-specific architectures (DSAs). GPUs, originally graphics engines, exposed thousands of cores for parallel arithmetic and became the default training platform. Google's TPU—introduced in 2015, deployed in 2016—was the first production-scale ASIC designed from the ground up for tensor computation, built around a systolic array that streams data through a fixed grid of multiply-accumulate units with minimal memory traffic. More recently, NPUs have proliferated inside mobile and laptop SoCs—Apple's Neural Engine, Qualcomm's Hexagon, Intel's NPU—to enable on-device inference under stringent power and thermal budgets.
+
+1.2 Problem Statement
+
+Processor proliferation has created a selection problem. Marketing metrics such as peak TOPS or TFLOPS obscure the variables that actually determine fitness: whether the workload is training or inference, whether it runs in a datacenter or on a battery, and whether the software stack imposes portability constraints. Practitioners lack a structured, evidence-based synthesis that maps architectural characteristics to deployment contexts.
+
+1.3 Objective and Contribution
+
+This review compares CPU, GPU, TPU, and NPU architectures across four dimensions—architectural design, AI workload performance, energy efficiency, and ecosystem/market positioning—and derives a workload-mapping framework for accelerator selection. Its contribution is a decision framework that replaces ranking with allocation.
+
+---
+
+2. METHOD
+
+2.1 Search Strategy
+
+A structured literature search was conducted across academic, web, and industry sources using queries combining "CPU," "GPU," "TPU," "NPU," "architecture comparison," "performance benchmark," "energy efficiency," and "AI accelerator." Sources were screened for publication dates between 2018 and 2026, with emphasis on 2025–2026 evidence to capture current-generation hardware (TPU v5/v6e, NVIDIA Blackwell, Apple M4 Neural Engine, Qualcomm Snapdragon X Elite).
+
+2.2 Inclusion and Exclusion Criteria
+
+Sources were included if they covered at least two of the four processor classes and reported architectural detail, measured or manufacturer-specified performance, or deployment guidance. Purely promotional material lacking technical specificity was excluded. The final synthesis drew on peer-reviewed papers, IEEE/ACM conference proceedings, arXiv preprints, and technical analyses from established industry sources.
+
+2.3 Analytical Approach
+
+Direct cross-platform benchmarking remains fragmented: the MLPerf suite, for example, lacks coverage of several major cloud NPU platforms and excludes edge NPU submissions for LLM workloads. This review therefore adopts a qualitative comparative synthesis: architectural mechanisms are linked to workload properties, and efficiency figures are interpreted with explicit attention to normalization conditions—precision (INT8/FP16/BF16), thermal design power, and memory bandwidth. All quantitative claims are treated as directional evidence, not precise rankings.
+
+---
+
+3. RESULTS
+
+3.1 Architectural Comparison
+
+Table 1. Architectural differentiation across processor classes
+
+Dimension CPU GPU TPU NPU (edge)
+Core structure Few complex out-of-order cores Thousands of simple SIMT cores Systolic MAC array (256×256 in v6e) Heterogeneous vector + tensor engines
+Design goal Latency, generality Throughput, programmability Efficiency on dense GEMM Efficiency at ultra-low power
+Dataflow Cache-centric Register/shared-memory tiled Weight-stationary Tiled, bandwidth-constrained
+Typical power 15–250 W 300–700 W (datacenter) Rack-scale 1–15 W
+Primary AI role Orchestration, data prep Training, high-throughput inference Cloud training and serving On-device inference
+Deployment Everywhere On-prem and cloud Google Cloud only SoC-integrated
+
+CPU — the orchestrator. A small number of complex cores and deep cache hierarchies deliver flexibility and single-thread performance. In AI pipelines the CPU rarely executes heavy arithmetic; its real function is to prevent starvation—running the OS, preparing data, and feeding accelerators fast enough.
+
+GPU — the parallel workhorse. Thousands of simple cores match the parallel arithmetic of neural networks, making GPUs the default for training and high-throughput inference. The costs are substantial: top-end datacenter GPUs draw roughly 700 W and cost tens of thousands of dollars per card—overkill for small jobs. CUDA remains a decisive ecosystem moat.
+
+TPU — the matrix-multiplication ASIC. The defining feature is the Matrix Multiply Unit (MXU), a two-dimensional systolic array. In a TPU v6e, a 256×256 array performs 65,536 multiply-accumulate operations per clock cycle: weights are preloaded, activations flow horizontally, partial sums accumulate vertically, and no intermediate value touches DRAM during the matrix multiplication. This weight-stationary dataflow achieves extreme energy efficiency on dense, regular operations—the dominant pattern in convolutional and transformer layers—but struggles with dynamic, irregular, or sparse computation absent specialized SparseCore support. TPUs are cloud-only, available through Google Cloud TPU VMs and pods.
+
+NPU — the edge inference specialist. NPUs are the most architecturally heterogeneous class. Edge NPUs operate within 1–15 W thermal envelopes and prioritize energy efficiency over absolute throughput, often combining vector engines with two or more tensor engine types and tiled memory hierarchies to support both CNN and transformer workloads (e.g., Samsung Exynos 2400). Crucially, NPUs target inference, not training; their logic resembles a high-efficiency DSP more than a general parallel processor.
+
+3.2 Edge Efficiency Evidence
+
+Table 2. Representative edge NPU efficiency (INT8, approximate SoC TDP)
+
+Platform Process / TDP Throughput Efficiency (TOPS/W)
+Intel Core Ultra 7 (NPU 3.0) Intel 4 / ~15 W 13 TOPS ~0.9
+Apple M3 (ANE 3rd gen) 3 nm / ~7 W 18 TOPS ~2.6
+Apple M4 (ANE 4th gen) 3 nm / ~10 W 38 TOPS ~3.8
+Qualcomm SD 8 Gen 3 (Hexagon) 4 nm / ~8 W 45 TOPS ~5.6
+Google Tensor G4 (TPU-derived) 4 nm / ~5 W 42 TOPS ~8.4
+
+Adapted from Springer NPU landscape review; TDP values approximate.
+
+The spread is nearly one order of magnitude across nominally comparable consumer NPUs. In a controlled comparison of commercial CPUs (Intel, ARM), GPUs (NVIDIA), and NPUs (RaiderChip) for edge small-language-model inference, specialized backends outperformed general-purpose CPUs, with NPUs achieving the highest performance by a wide margin; on energy-delay product, NPUs again dominated. The advantage is application-specific: NPUs excel at persistent, low-power background inference (live transcription, camera effects) but face severe memory-bandwidth constraints for heavy local LLM deployment.
+
+3.3 Cloud-Scale Evidence
+
+Table 3. Cloud-scale positioning
+
+Metric GPU TPU
+Cost vs. comparable solution Baseline ~0.5×
+Performance per watt Baseline 2–3×
+Per-chip throughput Model-dependent 275 TFLOPS (v4)
+Maximum scale Large clusters 8,960-chip pods (v5p, 3D torus)
+Software flexibility High (CUDA, all frameworks) Constrained (Google Cloud)
+Market share (2025) >54% (NVIDIA) Cloud-captive
+
+Google's TPU is reported to cost roughly half a comparable GPU solution while delivering two to three times better performance per watt; TPU v4 runs at 275 TFLOPS per chip and multi-chip pods exceed 100 petaFLOPS aggregate. TPU v5p pods scale to 8,960 chips in a 3D torus—one of the largest single-fabric AI clusters in commercial availability. GPUs retain the advantage in portability, framework support, and iteration speed.
+
+3.4 Market Landscape
+
+The global AI accelerator market was valued at $120.2 billion in 2025** and is projected to exceed **$1 trillion by 2035, with growth shifting from isolated training-cluster purchases toward recurring inference demand. This shift structurally favors accelerators optimized for cost-per-inference. The market is not homogenizing: GPUs dominate where portability matters, while custom ASICs become compelling when a hyperscaler amortizes a fixed design across sustained, high-volume traffic. The top five players—NVIDIA, AMD, Google, Intel, Qualcomm—held 85.2% of the market in 2025.
+
+3.5 Synthesis of Findings
+
+Four findings emerge:
+
+1. No class dominates on all axes. Peak throughput, efficiency, flexibility, and availability trade off systematically.
+2. Efficiency scales inversely with generality. Edge NPUs reach ~8.4 TOPS/W; datacenter GPUs trade efficiency for programmability.
+3. TPUs win on cost-per-flop in the cloud, GPUs win on optionality. The advantage is structural, not incidental.
+4. The market is bifurcating by workload phase—training (GPU/TPU) versus inference (TPU/ASIC/NPU).
+
+---
+
+4. DISCUSSION
+
+4.1 Workload Mapping, Not Horse-Racing
+
+The evidence does not support a ranking of processor classes; it supports a mapping from workload structure and deployment constraints to architectural strengths.
+
+Table 4. Accelerator selection matrix
+
+Workload / context Primary choice Rationale Binding constraint
+Training large models GPU (default); TPU at scale GPU: ecosystem flexibility. TPU: cost and perf/W on dense GEMM Framework portability; cloud lock-in
+Massive-scale cloud inference TPU or inference-optimized ASIC/GPU Sustained, predictable traffic amortizes fixed silicon; perf/W dominates economics Volume; compiler maturity
+On-device / edge inference NPU Highest perf/W within 1–15 W; enables privacy-preserving local compute Memory bandwidth for large models
+Orchestration, data prep, control CPU Single-thread latency and I/O throughput Must not starve accelerators
+
+The CPU remains indispensable; the practical question is whether its single-thread performance and PCIe feed rates are sufficient to keep accelerators saturated.
+
+4.2 The Efficiency–Flexibility Frontier
+
+The unifying principle is a frontier, not a hierarchy. GPUs trade efficiency for programmability; TPUs trade programmability for systolic-array efficiency on dense GEMMs; NPUs trade generality for extreme edge efficiency. The systolic array's weakness on irregular computation is not a defect but the price of its efficiency on regular workloads. Likewise, the NPU's memory-bandwidth ceiling on large models reflects a design optimized for persistent, small-footprint inference—not a failure to scale.
+
+4.3 Limitations of the Evidence Base
+
+Cross-platform comparison is methodologically fragile. Peak TOPS figures are frequently manufacturer specifications rather than measured workload efficiency; the NPU literature is critically limited by the absence of standardized benchmarks, NPU-isolated power measurement, and independent verification. Bandwidth normalization is essential and frequently omitted. The figures here are directional, not definitive.
+
+4.4 Implications and Future Directions
+
+Three trends will define the next phase:
+
+1. Heterogeneous co-processing becomes the norm. CPUs, GPUs, and NPUs—and increasingly TPU-derived blocks—will coexist in single SoCs, with runtime frameworks dispatching work to the most efficient engine.
+2. Workload specialization intensifies. As generative AI inference migrates from cloud to edge, NPU designs are being pulled toward transformer support and higher memory bandwidth.
+3. Software remains the decisive moat. CUDA's breadth sustains GPU dominance; TPU and NPU vendors invest in compilers to lower switching costs. Hardware advantage without a software path is unrealizable in practice.
+
+4.5 Conclusion
+
+CPUs, GPUs, TPUs, and NPUs occupy distinct points on the efficiency–flexibility frontier. The CPU orchestrates, the GPU provides flexible parallel throughput, the TPU maximizes efficiency for dense matrix arithmetic in the cloud, and the NPU maximizes performance-per-watt on device. Effective AI system design is an exercise in heterogeneous allocation, not in selecting a single champion. As inference demand grows and edge AI matures, the premium will fall on software that routes work intelligently across these engines—and on hardware that can be composed rather than replaced.
+
+---
+
+REFERENCES
+
+1. Newell, J. (2026). The 6 Processors Powering Modern AI: CPU, GPU, TPU, NPU, LPU and DPU Explained. MAX Research Collective, SER-AGT-022. Zenodo.
+2. Kynix. (2026). Deployment Guide: GPU vs NPU vs TPU for AI Engineers and Hardware Buyers Navigating 2026 Deployment Constraints.
+3. Prieto, P., et al. (2025). Edge Deployment of Small Language Models: A Comprehensive Comparison of CPU, GPU and NPU Backends. arXiv:2511.22334.
+4. Li, A. (2026). Google TPU v5 Explained: Architecture, PCB Layout & Deployment. NextPCB.
+5. Introl. (2025). Google TPU Architecture: 7 Generations Explained.
+6. Samsung. (2025). 16.3 An on-Device Generative AI Focused Neural Processing Unit in 4nm Flagship Mobile SoC with Fan-Out Wafer-Level Package. IEEE International Solid-State Circuits Conference (ISSCC).
+7. NPU Landscape and Architectural Diversity. (2026). Springer, Section 7.1–7.4.
+8. Global Market Insights. (2026). AI Accelerator Chips Market Size & Share, 2026–2035.
+9. Cambrian AI Research. (2025). AI Inference Is King; Do You Know Which Chip is Best?
+10. Scale by Tech. (2025). TPU v2/v4 Performance Figures.
